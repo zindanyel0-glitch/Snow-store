@@ -1,0 +1,518 @@
+--// SnowXIT UI | LocalScript (COMPLETO - Rainbow Bar Color Picker corrigido)
+--// AIMBOT + WALLCHECK + FOV + ESP + TRACER + RGB + BARRA DE COR FUNCIONAL
+--// MOBILE + PC | 2025
+
+repeat task.wait() until game:IsLoaded()
+
+--------------------------------------------------
+-- SERVICES
+--------------------------------------------------
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Camera = workspace.CurrentCamera
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+
+--------------------------------------------------
+-- CONFIG
+--------------------------------------------------
+local BUTTON_IMAGE = "rbxassetid://113108067983330"
+local UI_NAME = "Painel SnowXIT | FPS Flick"
+local DISCORD_LINK = "https://discord.gg/xxxxxxxx"  -- coloque seu link real
+
+--------------------------------------------------
+-- STATE
+--------------------------------------------------
+local State = {
+	Aimbot = false,
+	WallCheck = true,
+	ShowFOV = false,
+	FOVSize = 200,
+	ESP = false,
+	Tracer = false,
+	RGB = false,
+	RGB_Speed = 1.8,
+	CustomColor = Color3.fromRGB(255, 0, 0)  -- cor inicial
+}
+
+--------------------------------------------------
+-- GUI BASE
+--------------------------------------------------
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Parent = PlayerGui
+ScreenGui.ResetOnSpawn = false
+
+local ToggleButton = Instance.new("ImageButton")
+ToggleButton.Parent = ScreenGui
+ToggleButton.Size = UDim2.fromOffset(60,60)
+ToggleButton.Position = UDim2.fromScale(0.08,0.4)
+ToggleButton.Image = BUTTON_IMAGE
+ToggleButton.BackgroundColor3 = Color3.fromRGB(25,25,25)
+ToggleButton.Active = true
+ToggleButton.Draggable = true
+ToggleButton.AutoButtonColor = false
+Instance.new("UICorner", ToggleButton).CornerRadius = UDim.new(1,0)
+
+local Panel = Instance.new("Frame")
+Panel.Parent = ScreenGui
+Panel.Size = UDim2.fromOffset(330,480)
+Panel.Position = UDim2.fromScale(0.35,0.25)
+Panel.BackgroundColor3 = Color3.fromRGB(18,18,18)
+Panel.Visible = false
+Panel.Active = true
+Panel.Draggable = true
+Instance.new("UICorner", Panel).CornerRadius = UDim.new(0,12)
+
+local Title = Instance.new("TextLabel")
+Title.Parent = Panel
+Title.Size = UDim2.new(1,0,0,40)
+Title.BackgroundColor3 = Color3.fromRGB(180,0,0)
+Title.Text = UI_NAME
+Title.TextColor3 = Color3.new(1,1,1)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 14
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Parent = Title
+CloseBtn.Size = UDim2.fromOffset(35,35)
+CloseBtn.Position = UDim2.new(1,-38,0,2)
+CloseBtn.Text = "X"
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 16
+CloseBtn.TextColor3 = Color3.new(1,1,1)
+CloseBtn.BackgroundTransparency = 1
+CloseBtn.MouseButton1Click:Connect(function()
+	Panel.Visible = false
+end)
+
+--------------------------------------------------
+-- TABS
+--------------------------------------------------
+local Tabs = Instance.new("Frame")
+Tabs.Parent = Panel
+Tabs.Position = UDim2.fromOffset(0,40)
+Tabs.Size = UDim2.new(1,0,0,35)
+Tabs.BackgroundTransparency = 1
+
+local function CreateTab(name,x)
+	local b = Instance.new("TextButton")
+	b.Parent = Tabs
+	b.Size = UDim2.fromOffset(100,30)
+	b.Position = UDim2.fromOffset(x,2)
+	b.Text = name
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 13
+	b.BackgroundColor3 = Color3.fromRGB(30,30,30)
+	b.TextColor3 = Color3.new(1,1,1)
+	Instance.new("UICorner", b)
+	return b
+end
+
+local TabAimbot = CreateTab("Aimbot",10)
+local TabVisual = CreateTab("Visual",120)
+local TabDiscord = CreateTab("Discord",230)
+
+local function CreatePage()
+	local f = Instance.new("Frame")
+	f.Parent = Panel
+	f.Position = UDim2.fromOffset(0,80)
+	f.Size = UDim2.new(1,0,1,-80)
+	f.BackgroundTransparency = 1
+	f.Visible = false
+	return f
+end
+
+local AimbotPage = CreatePage()
+local VisualPage = CreatePage()
+local DiscordPage = CreatePage()
+AimbotPage.Visible = true
+
+--------------------------------------------------
+-- HELPERS
+--------------------------------------------------
+local function CreateToggle(parent,text,y,callback)
+	local btn = Instance.new("TextButton")
+	btn.Parent = parent
+	btn.Size = UDim2.new(0.9,0,0,32)
+	btn.Position = UDim2.fromOffset(15,y)
+	btn.BackgroundColor3 = Color3.fromRGB(40,40,40)
+	btn.TextColor3 = Color3.new(1,1,1)
+	btn.Font = Enum.Font.Gotham
+	btn.TextSize = 13
+	Instance.new("UICorner", btn)
+
+	local state = false
+	btn.Text = text.." : OFF"
+
+	btn.MouseButton1Click:Connect(function()
+		state = not state
+		btn.Text = text.." : "..(state and "ON" or "OFF")
+		callback(state)
+	end)
+end
+
+local function CreateSlider(parent,text,y,min,max,default,callback, isInteger)
+	local holder = Instance.new("Frame")
+	holder.Parent = parent
+	holder.Size = UDim2.new(0.9,0,0,45)
+	holder.Position = UDim2.fromOffset(15,y)
+	holder.BackgroundTransparency = 1
+
+	local label = Instance.new("TextLabel")
+	label.Parent = holder
+	label.Size = UDim2.new(1,0,0,20)
+	label.BackgroundTransparency = 1
+	label.Text = text.." : "..default
+	label.TextColor3 = Color3.new(1,1,1)
+	label.Font = Enum.Font.Gotham
+	label.TextSize = 12
+
+	local bar = Instance.new("Frame")
+	bar.Parent = holder
+	bar.Position = UDim2.fromOffset(0,25)
+	bar.Size = UDim2.new(1,0,0,8)
+	bar.BackgroundColor3 = Color3.fromRGB(60,60,60)
+	Instance.new("UICorner", bar)
+
+	local fill = Instance.new("Frame")
+	fill.Parent = bar
+	fill.BackgroundColor3 = Color3.fromRGB(200,0,0)
+	fill.Size = UDim2.fromScale((default-min)/(max-min),1)
+	Instance.new("UICorner", fill)
+
+	local dragging = false
+
+	bar.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			Panel.Draggable = false
+		end
+	end)
+
+	UIS.InputEnded:Connect(function()
+		dragging = false
+		Panel.Draggable = true
+	end)
+
+	UIS.InputChanged:Connect(function(i)
+		if dragging then
+			local x = math.clamp((i.Position.X - bar.AbsolutePosition.X)/bar.AbsoluteSize.X,0,1)
+			fill.Size = UDim2.fromScale(x,1)
+			local value = min + (max-min)*x
+			if isInteger then value = math.floor(value) end
+			label.Text = text.." : "..(isInteger and value or string.format("%.2f", value))
+			callback(value)
+		end
+	end)
+end
+
+--------------------------------------------------
+-- RAINBOW BAR COLOR PICKER (CORRIGIDO E FUNCIONAL)
+--------------------------------------------------
+local PickerHolder = Instance.new("Frame")
+PickerHolder.Parent = VisualPage
+PickerHolder.Size = UDim2.new(0.9, 0, 0, 60)
+PickerHolder.Position = UDim2.fromOffset(15, 180)
+PickerHolder.BackgroundTransparency = 1
+
+local ColorBar = Instance.new("Frame")
+ColorBar.Parent = PickerHolder
+ColorBar.Size = UDim2.new(1, 0, 0, 24)
+ColorBar.Position = UDim2.new(0, 0, 0, 18)
+ColorBar.BackgroundColor3 = Color3.new(1,1,1)
+ColorBar.BorderSizePixel = 0
+Instance.new("UICorner", ColorBar).CornerRadius = UDim.new(0, 12)
+
+local gradient = Instance.new("UIGradient")
+gradient.Color = ColorSequence.new{
+	ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 0,   0)),
+	ColorSequenceKeypoint.new(0.14, Color3.fromRGB(255, 127, 0)),
+	ColorSequenceKeypoint.new(0.28, Color3.fromRGB(255, 255, 0)),
+	ColorSequenceKeypoint.new(0.42, Color3.fromRGB(  0, 255, 0)),
+	ColorSequenceKeypoint.new(0.57, Color3.fromRGB(  0, 255, 255)),
+	ColorSequenceKeypoint.new(0.71, Color3.fromRGB(  0,   0, 255)),
+	ColorSequenceKeypoint.new(0.85, Color3.fromRGB(127,   0, 255)),
+	ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255,   0, 255))
+}
+gradient.Parent = ColorBar
+
+local Knob = Instance.new("Frame")
+Knob.Parent = PickerHolder
+Knob.Size = UDim2.fromOffset(32, 32)
+Knob.Position = UDim2.new(0, -16, 0, 14)  -- vermelho inicial
+Knob.BackgroundColor3 = Color3.fromRGB(255,0,0)
+Knob.BorderSizePixel = 4
+Knob.BorderColor3 = Color3.fromRGB(255,255,255)
+Instance.new("UICorner", Knob).CornerRadius = UDim.new(1,0)
+
+local isDragging = false
+
+local function GetColorAt(relative)
+	local keys = gradient.Color.Keypoints
+	local count = #keys
+	
+	local scaled = relative * (count - 1)
+	local index = math.floor(scaled) + 1
+	local frac = scaled - math.floor(scaled)
+	
+	if index >= count then return keys[count].Value end
+	
+	local c1 = keys[index].Value
+	local c2 = keys[math.min(index + 1, count)].Value
+	
+	return c1:Lerp(c2, frac)
+end
+
+Knob.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		isDragging = true
+		Panel.Draggable = false
+	end
+end)
+
+UIS.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		isDragging = false
+		Panel.Draggable = true
+	end
+end)
+
+UIS.InputChanged:Connect(function(input)
+	if not isDragging then return end
+	
+	local posX = input.Position.X
+	local barX = ColorBar.AbsolutePosition.X
+	local barW = ColorBar.AbsoluteSize.X
+	
+	if barW <= 0 then return end
+	
+	local relative = math.clamp((posX - barX) / barW, 0, 1)
+	
+	Knob.Position = UDim2.new(relative, -16, 0, 14)
+	local cor = GetColorAt(relative)
+	
+	Knob.BackgroundColor3 = cor
+	State.CustomColor = cor
+end)
+
+--------------------------------------------------
+-- FOV + AIMBOT + ESP
+--------------------------------------------------
+local FOV = Drawing.new("Circle")
+FOV.Thickness = 2
+FOV.NumSides = 64
+FOV.Filled = false
+FOV.Visible = false
+
+local function ClearVision(part, char)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = {Player.Character or game, Camera}
+	local dir = (part.Position - Camera.CFrame.Position).Unit * 5000
+	local ray = workspace:Raycast(Camera.CFrame.Position, dir, params)
+	return not ray or ray.Instance:IsDescendantOf(char)
+end
+
+local function GetTarget()
+	local closest, dist = nil, State.FOVSize
+	local center = Camera.ViewportSize / 2
+
+	for _, plr in Players:GetPlayers() do
+		if plr ~= Player and plr.Character and plr.Character:FindFirstChild("Head") then
+			local hum = plr.Character:FindFirstChildOfClass("Humanoid")
+			if hum and hum.Health > 0 then
+				local head = plr.Character.Head
+				local screenPos, onScreen = Camera:WorldToViewportPoint(head.Position)
+				if onScreen then
+					local mag = (Vector2.new(screenPos.X, screenPos.Y) - center).Magnitude
+					if mag < dist then
+						if not State.WallCheck or ClearVision(head, plr.Character) then
+							dist = mag
+							closest = head
+						end
+					end
+				end
+			end
+		end
+	end
+	return closest
+end
+
+local ESPTable = {}
+local hue = 0
+
+local function hsvToRGB(h, s, v)
+	h = h % 1
+	local r, g, b = v, v, v
+	if s > 0 then
+		local i = math.floor(h * 6)
+		local f = h * 6 - i
+		local p = v * (1 - s)
+		local q = v * (1 - f * s)
+		local t = v * (1 - (1 - f) * s)
+		if i == 0 then r,g,b = v,t,p
+		elseif i == 1 then r,g,b = q,v,p
+		elseif i == 2 then r,g,b = p,v,t
+		elseif i == 3 then r,g,b = p,q,v
+		elseif i == 4 then r,g,b = t,p,v
+		else r,g,b = v,p,q end
+	end
+	return Color3.new(r,g,b)
+end
+
+local function NewESP(plr)
+	if plr == Player then return end
+	
+	local box = Drawing.new("Square")
+	box.Thickness = 1
+	box.Filled = false
+	box.Color = Color3.fromRGB(255,0,0)
+
+	local name = Drawing.new("Text")
+	name.Center = true
+	name.Outline = true
+	name.Size = 13
+	name.Color = Color3.new(1,1,1)
+
+	local dist = Drawing.new("Text")
+	dist.Center = true
+	dist.Outline = true
+	dist.Size = 12
+	dist.Color = Color3.new(1,1,1)
+
+	local tracer = Drawing.new("Line")
+	tracer.Thickness = 1
+	tracer.Color = Color3.fromRGB(255,0,0)
+
+	ESPTable[plr] = {box = box, name = name, dist = dist, tracer = tracer}
+end
+
+for _, p in Players:GetPlayers() do NewESP(p) end
+Players.PlayerAdded:Connect(NewESP)
+Players.PlayerRemoving:Connect(function(p)
+	if ESPTable[p] then
+		for _, v in ESPTable[p] do v:Remove() end
+		ESPTable[p] = nil
+	end
+end)
+
+--------------------------------------------------
+-- RENDER LOOP
+--------------------------------------------------
+RunService.RenderStepped:Connect(function(dt)
+	FOV.Position = Camera.ViewportSize/2
+	FOV.Radius = State.FOVSize
+	FOV.Visible = State.ShowFOV
+
+	if State.Aimbot then
+		local target = GetTarget()
+		if target then
+			Camera.CFrame = CFrame.new(Camera.CFrame.Position, target.Position)
+		end
+	end
+
+	local currentColor
+	if State.RGB then
+		hue = (hue + dt * State.RGB_Speed) % 1
+		currentColor = hsvToRGB(hue, 1, 1)
+	else
+		currentColor = State.CustomColor
+	end
+
+	FOV.Color = currentColor
+
+	for _, obj in ESPTable do
+		obj.box.Color = currentColor
+		obj.tracer.Color = currentColor
+		if State.RGB then
+			obj.name.Color = currentColor
+			obj.dist.Color = currentColor
+		else
+			obj.name.Color = Color3.new(1,1,1)
+			obj.dist.Color = Color3.new(1,1,1)
+		end
+	end
+
+	local bottom = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y - 15)
+
+	for plr, obj in ESPTable do
+		if State.ESP and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+			local root = plr.Character.HumanoidRootPart
+			local pos, visible = Camera:WorldToViewportPoint(root.Position)
+
+			if visible then
+				local distance = math.floor((root.Position - Camera.CFrame.Position).Magnitude)
+
+				obj.box.Visible = true
+				obj.box.Size = Vector2.new(1400 / (distance + 5), 2000 / (distance + 5))
+				obj.box.Position = Vector2.new(pos.X - obj.box.Size.X/2, pos.Y - obj.box.Size.Y/2)
+
+				obj.name.Visible = true
+				obj.name.Text = plr.Name
+				obj.name.Position = Vector2.new(pos.X, pos.Y - obj.box.Size.Y/2 - 16)
+
+				obj.dist.Visible = true
+				obj.dist.Text = distance .. "m"
+				obj.dist.Position = Vector2.new(pos.X, pos.Y + obj.box.Size.Y/2 + 4)
+
+				obj.tracer.Visible = State.Tracer
+				if State.Tracer then
+					obj.tracer.From = bottom
+					obj.tracer.To = Vector2.new(pos.X, pos.Y)
+				end
+			else
+				for _, v in obj do v.Visible = false end
+			end
+		else
+			for _, v in obj do v.Visible = false end
+		end
+	end
+end)
+
+--------------------------------------------------
+-- UI CONTENT
+--------------------------------------------------
+CreateToggle(AimbotPage, "Aimbot",           10, function(v) State.Aimbot = v end)
+CreateToggle(AimbotPage, "Verificar Paredes", 50, function(v) State.WallCheck = v end)
+CreateToggle(AimbotPage, "Mostrar FOV",       90, function(v) State.ShowFOV = v end)
+CreateSlider(AimbotPage, "FOV Size",         140, 50, 600, 200, function(v) State.FOVSize = v end, true)
+
+CreateToggle(VisualPage, "ESP Box",  10, function(v) State.ESP = v end)
+CreateToggle(VisualPage, "Tracer",   50, function(v) State.Tracer = v end)
+CreateToggle(VisualPage, "RGB Color",90, function(v) State.RGB = v end)
+CreateSlider(VisualPage, "RGB Speed",140, 0.5, 5, 1.8, function(v) State.RGB_Speed = v end, false)
+
+-- A barra de cor está no bloco acima (PickerHolder)
+
+local DiscordBtn = Instance.new("TextButton")
+DiscordBtn.Parent = DiscordPage
+DiscordBtn.Size = UDim2.new(0.9,0,0,36)
+DiscordBtn.Position = UDim2.fromOffset(15,20)
+DiscordBtn.Text = "Join Discord"
+DiscordBtn.Font = Enum.Font.GothamBold
+DiscordBtn.TextSize = 14
+DiscordBtn.TextColor3 = Color3.new(1,1,1)
+DiscordBtn.BackgroundColor3 = Color3.fromRGB(90,0,160)
+Instance.new("UICorner", DiscordBtn)
+DiscordBtn.MouseButton1Click:Connect(function()
+	if setclipboard then setclipboard(DISCORD_LINK) end
+end)
+
+--------------------------------------------------
+-- TAB SWITCH
+--------------------------------------------------
+local function ShowPage(p)
+	AimbotPage.Visible = false
+	VisualPage.Visible = false
+	DiscordPage.Visible = false
+	p.Visible = true
+end
+
+TabAimbot.MouseButton1Click:Connect(function() ShowPage(AimbotPage) end)
+TabVisual.MouseButton1Click:Connect(function() ShowPage(VisualPage) end)
+TabDiscord.MouseButton1Click:Connect(function() ShowPage(DiscordPage) end)
+
+ToggleButton.MouseButton1Click:Connect(function()
+	Panel.Visible = not Panel.Visible
+end)
